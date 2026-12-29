@@ -38,7 +38,7 @@ module OpenCollective
     property createdAt : Time
 
     @[JSON::Field(converter: Time::Format.new("%Y-%m-%d %H:%M"))]
-    property lastTransactionAt : Time
+    property lastTransactionAt : Time?
   end
 end
 
@@ -55,18 +55,21 @@ opencollective.members.each do |member|
   downcase_name = member.name.downcase
   next if downcase_name == "incognito" || downcase_name == "guest" || downcase_name == ""
 
+  # Members who never paid come with a null lastTransactionAt
+  last_transaction_at = member.lastTransactionAt || next
+
   url = member.website || member.twitter || member.github
   logo = member.image
 
   # We consider a member as not paying anything if it's inactive or it haven't sponsored in the last 2 months
-  if member.isActive && member.lastTransactionAt > dateOfGrace
+  if member.isActive && last_transaction_at > dateOfGrace
     amount = member.lastTransactionAmount
   else
     amount = 0.0
   end
 
   all_time = member.totalAmountDonated
-  sponsors.add Sponsor.new(member.name, url, logo, amount, all_time, nil, member.createdAt, nil, member.lastTransactionAt)
+  sponsors.add Sponsor.new(member.name, url, logo, amount, all_time, nil, member.createdAt, nil, last_transaction_at)
 end
 
 File.open("#{__DIR__}/../_data/opencollective.json", "w") do |file|
